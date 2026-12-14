@@ -77,15 +77,16 @@ const PosStoreContext = createContext<PosStoreContextValue | null>(null)
  */
 export function PosStoreProvider({ children }: { children: ReactNode }) {
   const demo = useDemoStore()
-  const { user } = useAuth()
+  const { user, session } = useAuth()
   const queryClient = useQueryClient()
   const [selectedBranchId, setSelectedBranchId] = useState<string>('')
 
   const remoteEnabled = isSupabaseConfigured && Boolean(user && !user.isDemo)
+  const storeNameHint = (session?.user?.user_metadata as Record<string, string | undefined> | undefined)?.store_name
 
   const membershipQuery = useQuery({
     queryKey: ['membership', user?.id],
-    queryFn: () => fetchCurrentMembership(user!.id),
+    queryFn: () => fetchCurrentMembership(user!.id, storeNameHint),
     enabled: remoteEnabled && Boolean(user?.id),
   })
 
@@ -95,8 +96,8 @@ export function PosStoreProvider({ children }: { children: ReactNode }) {
 
   const snapshotQuery = useQuery({
     queryKey: ['pos-snapshot', organizationId, activeBranchId],
-    queryFn: () => fetchPosSnapshot({ organizationId, branchId: activeBranchId }),
-    enabled: remoteEnabled && Boolean(organizationId && activeBranchId),
+    queryFn: () => fetchPosSnapshot({ organizationId, branchId: activeBranchId || undefined }),
+    enabled: remoteEnabled && Boolean(organizationId),
   })
 
   const invalidateRemote = useCallback(async () => {

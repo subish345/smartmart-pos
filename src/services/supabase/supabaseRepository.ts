@@ -134,17 +134,39 @@ export async function fetchBranchProducts(params: {
 /** Load bounded multi-tenant operational snapshot for the authenticated user's organization. */
 export async function fetchPosSnapshot(params: {
   organizationId: string
-  branchId: string
+  branchId?: string
 }): Promise<RemotePosSnapshot> {
   const client = assertSupabase()
-  const [orgRes, branchRes, prodRes, custRes, salesRes, movRes] = await Promise.all([
+
+  const branchRes = await client
+    .from('branches')
+    .select('id, name, code, address, city, phone, active')
+    .eq('organization_id', params.organizationId)
+    .order('name')
+
+  if (branchRes.error) throw new Error(branchRes.error.message)
+
+  const branches: BranchInfo[] = (branchRes.data ?? []).map((b) => ({
+    id: b.id as string,
+    name: b.name as string,
+    code: b.code as string,
+    address: (b.address as string) ?? '',
+    city: (b.city as string) ?? '',
+    phone: (b.phone as string) ?? '',
+    active: Boolean(b.active),
+  }))
+
+  const resolvedBranchId = params.branchId || branches[0]?.id || ''
+
+  const [orgRes, prodRes, custRes, salesRes, movRes] = await Promise.all([
     client.from('organizations').select('*').eq('id', params.organizationId).maybeSingle(),
-    client
-      .from('branches')
-      .select('id, name, code, address, city, phone, active')
-      .eq('organization_id', params.organizationId)
-      .order('name'),
-    fetchBranchProducts({ organizationId: params.organizationId, branchId: params.branchId, pageSize: 200 }),
+    resolvedBranchId
+      ? fetchBranchProducts({
+          organizationId: params.organizationId,
+          branchId: resolvedBranchId,
+          pageSize: 200,
+        })
+      : Promise.resolve({ products: [] as Product[], totalCount: 0 }),
     client
       .from('customers')
       .select('id, name, phone, email, address, loyalty_points, total_purchases, orders_count, created_at')
@@ -166,20 +188,9 @@ export async function fetchPosSnapshot(params: {
   ])
 
   if (orgRes.error) throw new Error(orgRes.error.message)
-  if (branchRes.error) throw new Error(branchRes.error.message)
   if (custRes.error) throw new Error(custRes.error.message)
   if (salesRes.error) throw new Error(salesRes.error.message)
   if (movRes.error) throw new Error(movRes.error.message)
-
-  const branches: BranchInfo[] = (branchRes.data ?? []).map((b) => ({
-    id: b.id as string,
-    name: b.name as string,
-    code: b.code as string,
-    address: (b.address as string) ?? '',
-    city: (b.city as string) ?? '',
-    phone: (b.phone as string) ?? '',
-    active: Boolean(b.active),
-  }))
 
   const customers: Customer[] = (custRes.data ?? []).map((c) => ({
     id: c.id as string,
@@ -473,23 +484,40 @@ export async function updateRemoteSettings(settings: BusinessSettings): Promise<
   if (error) throw new Error(error.message)
 }
 
-/** Fetch current user's active organization membership & role from Supabase. */
-export async function fetchCurrentMembership(userId: string): Promise<{
+/** Fetch current user's active organization membership & role from Supabase, onboarding new signups if needed. */
+export async function fetchCurrentMembership(
+  userId: string,
+  storeNameHint?: string,
+): Promise<{
   organizationId: string
   role: UserRole
   branchIds: string[]
   allBranches: boolean
 } | null> {
   const client = assertSupabase()
-  const { data, error } = await client
-    .from('memberships')
-    .select('organization_id, role_key, branch_ids, all_branches')
-    .eq('user_id', userId)
-    .eq('active', true)
-    .limit(1)
-    .maybeSingle()
+  const queryMembership = () =>
+    client
+      .from('memberships')
+      .select('organization_id, role_key, branch_ids, all_branches')
+      .eq('user_id', userId)
+      .eq('active', true)
+      .limit(1)
+      .maybeSingle()
 
+  const { data: initialData, error } = await queryMembership()
   if (error) throw new Error(error.message)
+
+  let data = initialData
+  if (!data && storeNameHint) {
+    const { error: onboardErr } = await client.rpc('onboard_new_organization', {
+      p_store_name: storeNameHint,
+    })
+    if (onboardErr) throw new Error(onboardErr.message)
+    const retry = await queryMembership()
+    if (retry.error) throw new Error(retry.error.message)
+    data = retry.data
+  }
+
   if (!data) return null
   return {
     organizationId: data.organization_id as string,
