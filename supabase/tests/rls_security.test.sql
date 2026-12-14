@@ -29,12 +29,12 @@ INSERT INTO public.memberships (organization_id, user_id, role_key, branch_ids, 
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '33333333-3333-3333-3333-333333333333', 'business_owner', '{}', true);
 
 INSERT INTO public.products (id, organization_id, sku, name, selling_price, tax_rate) VALUES
-  ('p1111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'ABC-RICE', 'ABC Rice', 100.00, 5.00),
-  ('p2222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'XYZ-RICE', 'XYZ Secret SKU', 120.00, 5.00);
+  ('c1111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'ABC-RICE', 'ABC Rice', 100.00, 5.00),
+  ('c2222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'XYZ-RICE', 'XYZ Secret SKU', 120.00, 5.00);
 
 INSERT INTO public.inventory (organization_id, branch_id, product_id, quantity) VALUES
-  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'aaaa1111-1111-1111-1111-111111111111', 'p1111111-1111-1111-1111-111111111111', 5),
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'bbbb1111-1111-1111-1111-111111111111', 'p2222222-2222-2222-2222-222222222222', 10);
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'aaaa1111-1111-1111-1111-111111111111', 'c1111111-1111-1111-1111-111111111111', 5),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'bbbb1111-1111-1111-1111-111111111111', 'c2222222-2222-2222-2222-222222222222', 10);
 
 -- Test 1 & 2: Org A user cannot read Org B's products or sales
 SET LOCAL ROLE authenticated;
@@ -79,7 +79,7 @@ BEGIN
     0,
     'Cash',
     NULL,
-    '[{"product_id":"p1111111-1111-1111-1111-111111111111","quantity":2,"item_discount":0}]'::jsonb
+    '[{"product_id":"c1111111-1111-1111-1111-111111111111","quantity":2,"item_discount":0}]'::jsonb
   );
   v_second := public.complete_pos_checkout(
     'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -90,7 +90,7 @@ BEGIN
     0,
     'Cash',
     NULL,
-    '[{"product_id":"p1111111-1111-1111-1111-111111111111","quantity":2,"item_discount":0}]'::jsonb
+    '[{"product_id":"c1111111-1111-1111-1111-111111111111","quantity":2,"item_discount":0}]'::jsonb
   );
 
   IF (v_first->>'id') <> (v_second->>'id') THEN
@@ -102,7 +102,7 @@ BEGIN
     PERFORM public.record_stock_movement(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'aaaa1111-1111-1111-1111-111111111111',
-      'p1111111-1111-1111-1111-111111111111',
+      'c1111111-1111-1111-1111-111111111111',
       'adjustment_add',
       10,
       90,
