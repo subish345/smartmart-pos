@@ -52,7 +52,10 @@ AS $$
   );
 $$;
 
--- Enable & Force RLS on all business tables
+-- Enable RLS on all tables including static role/permission lookup tables
+ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.role_permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -72,6 +75,14 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.refunds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
+-- Lookup tables: authenticated users can read; no direct client writes
+CREATE POLICY roles_read_authenticated ON public.roles
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY permissions_read_authenticated ON public.permissions
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY role_permissions_read_authenticated ON public.role_permissions
+  FOR SELECT TO authenticated USING (true);
 
 -- Profiles: users read/update only their own profile
 CREATE POLICY profiles_select_own ON public.profiles

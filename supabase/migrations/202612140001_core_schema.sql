@@ -299,6 +299,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_org_created ON public.audit_logs (orga
 CREATE OR REPLACE FUNCTION public.prevent_immutable_row_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   RAISE EXCEPTION 'Historical records in % are immutable and cannot be modified or deleted.', TG_TABLE_NAME;
