@@ -337,9 +337,11 @@ export function AuthPage({ initialMode = 'login' }: { initialMode?: AuthMode }) 
             )}
           </div>
 
-          <Button variant="outline" className="w-full" onClick={() => navigate('/')}>
-            Continue in Demonstration Mode
-          </Button>
+          {!isSupabaseConfigured && (
+            <Button variant="outline" className="w-full" onClick={() => navigate('/')}>
+              Continue in Demonstration Mode
+            </Button>
+          )}
         </CardContent>
       </Card>
     </div>
