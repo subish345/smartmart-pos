@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -10,6 +10,7 @@ import { Input } from '../../components/ui/Input'
 import { Badge } from '../../components/ui/Badge'
 import { useToast } from '../../components/ui/Toast'
 import { isSupabaseConfigured, supabase } from '../../services/supabase/client'
+import { useAuth } from './AuthContext'
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -44,6 +45,13 @@ export function AuthPage({ initialMode = 'login' }: { initialMode?: AuthMode }) 
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
   const { toast } = useToast()
+  const { user, isDemoMode } = useAuth()
+
+  useEffect(() => {
+    if (!isDemoMode && user) {
+      navigate('/', { replace: true })
+    }
+  }, [isDemoMode, user, navigate])
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -154,6 +162,34 @@ export function AuthPage({ initialMode = 'login' }: { initialMode?: AuthMode }) 
         description: error instanceof Error ? error.message : 'Unable to send reset link.',
       })
     } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleGoogleLogin() {
+    if (!isSupabaseConfigured || !supabase) {
+      toast({
+        variant: 'warning',
+        title: 'Google Sign-In requires Supabase',
+        description: 'Configure Supabase credentials and enable Google OAuth provider in Supabase Auth.',
+      })
+      return
+    }
+    setLoading(true)
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/`,
+        },
+      })
+      if (error) throw error
+    } catch (error) {
+      toast({
+        variant: 'error',
+        title: 'Google Sign-In failed',
+        description: error instanceof Error ? error.message : 'Ensure Google OAuth is enabled in Supabase.',
+      })
       setLoading(false)
     }
   }
@@ -318,6 +354,46 @@ export function AuthPage({ initialMode = 'login' }: { initialMode?: AuthMode }) 
                 Update Password
               </Button>
             </form>
+          )}
+
+          {(mode === 'login' || mode === 'register') && (
+            <div className="space-y-3">
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-slate-200" />
+                <span className="mx-3 shrink text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  Or continue with
+                </span>
+                <div className="flex-grow border-t border-slate-200" />
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                isLoading={loading}
+                onClick={handleGoogleLogin}
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                  />
+                </svg>
+                Continue with Google
+              </Button>
+            </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs">

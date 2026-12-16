@@ -108,4 +108,9 @@ describe('SmartMart POS Modules (Phase 2 Integration)', () => {
     expect(screen.getByLabelText('Confirm New Password')).toBeInTheDocument()
     expect(screen.getByText(/Running in Demonstration Mode/i)).toBeInTheDocument()
   })
+
+  it('AuthPage renders Google OAuth option on login view', () => {
+    renderWithProviders(<AuthPage initialMode="login" />)
+    expect(screen.getByRole('button', { name: /continue with google/i })).toBeInTheDocument()
+  })
 })

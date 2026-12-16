@@ -82,7 +82,10 @@ export function PosStoreProvider({ children }: { children: ReactNode }) {
   const [selectedBranchId, setSelectedBranchId] = useState<string>('')
 
   const remoteEnabled = isSupabaseConfigured && Boolean(user && !user.isDemo)
-  const storeNameHint = (session?.user?.user_metadata as Record<string, string | undefined> | undefined)?.store_name
+  const userMeta = session?.user?.user_metadata as Record<string, string | undefined> | undefined
+  const storeNameHint =
+    userMeta?.store_name ||
+    (user?.name ? `${user.name}'s Supermarket` : 'SmartMart Store')
 
   const membershipQuery = useQuery({
     queryKey: ['membership', user?.id],
